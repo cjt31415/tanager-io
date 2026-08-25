@@ -1,37 +1,45 @@
 """Water masking and a reflectance-to-Rrs proxy for Tanager surface reflectance.
 
-Tanager's surface reflectance is atmospherically corrected for *land*, and over water it
-shows it. Measured on the 2025-05-14 San Francisco Bay scene
-(``20250514_193937_64_4001``), a 16x16-pixel box of deep open water in the central bay
-returns::
+Tanager's surface reflectance is atmospherically corrected for *land*. Over clear water
+it holds up well; over a hazy scene it does not, and the difference is large enough that
+you must check rather than assume. Median surface reflectance over water, measured on
+three open scenes:
 
-    441 nm  0.1370      681 nm  0.1301      1242 nm  0.1001
-    491 nm  0.1492      711 nm  0.1202      1598 nm  0.0933
-    561 nm  0.1628      756 nm  0.1156      2201 nm  0.0799
-    621 nm  0.1427      866 nm  0.1067
+===============  =====  ======  ======  ======  ======
+scene            haze%  443 nm  560 nm  865 nm  1600 nm
+===============  =====  ======  ======  ======  ======
+Lake Ontario         0  0.0276  0.0235  0.0026  0.0025
+Loreto               -  0.0612  0.0274  0.0113  0.0090
+San Francisco Bay   29  0.1220  0.1458  0.1122  0.0971
+===============  =====  ======  ======  ======  ======
 
-Liquid water is effectively black beyond about 1000 nm — a true surface reflectance at
-1598 nm is under 0.01, not 0.093. What this spectrum is, is real water-leaving signal
-(note the green peak at 561 nm above the blue) sitting on a **large additive pedestal of
-roughly 0.08-0.10 that rises towards the blue**: uncorrected Rayleigh and aerosol path
-reflectance that a land-tuned correction leaves behind over a dark target.
+Liquid water is effectively black beyond about 1000 nm, so a true surface reflectance at
+1600 nm is under 0.01. Lake Ontario's 0.0025 is physical and its visible spectrum is a
+credible water spectrum. San Francisco Bay's 0.0971 is not: that scene carries a **large
+additive pedestal of roughly 0.09, rising towards the blue** — uncorrected Rayleigh and
+aerosol path reflectance that a land-tuned correction leaves behind over a dark target
+when the atmosphere is loaded. Planet's own ``light_haze_percent`` on that scene is 29.
 
-Three consequences, each of which shapes the API below:
+**The diagnostic is free: look at 1600 nm over water.** Under ~0.01 and the correction
+has worked; well above it and you are looking at atmosphere, and absolute reflectance in
+that scene is not usable.
 
-1. **A shortwave-infrared threshold cannot find water in this product.** The pedestal
-   lifts water at 1598 nm (0.093) to just under vegetation (0.110). Otsu on that
-   histogram splits bright land from dark land and calls the result water. Use
-   :func:`ndwi` instead — green against near-infrared — where water (+0.21) and every
-   land cover (-0.18 for urban, -0.72 for vegetation) are cleanly separated, because
-   the pedestal is common to both terms of the index and largely cancels in the
-   difference.
-2. **Absolute reflectance is not usable, spectral shape and spatial variance are.**
-   :func:`dark_spectrum_offset` estimates the pedestal per band from the darkest water
-   in the scene so :func:`to_rrs` can remove a *spectrum* rather than a scalar.
-3. **An additive pedestal biases a coefficient of variation downwards**, since it
-   inflates the mean and leaves the standard deviation untouched. Sub-pixel
-   heterogeneity measured from uncorrected Tanager surface reflectance is therefore a
-   conservative lower bound — which is the useful direction to be wrong in.
+Three consequences, and what this module does about each:
+
+1. **Do not threshold the shortwave infrared to find water.** It works in a clear scene
+   and fails in a hazy one, where the pedestal lifts water at 1600 nm (0.097) to just
+   under vegetation (0.110) — Otsu on that histogram splits bright land from dark land
+   and calls the result water. :func:`ndwi` (green against near-infrared) survives both
+   cases, because the pedestal is common to its two terms and largely cancels in the
+   difference: water sits at +0.21 and land at -0.18 (urban) to -0.72 (vegetation).
+2. **Absolute reflectance is scene-dependent; spectral shape and spatial variance are
+   robust.** :func:`dark_spectrum_offset` estimates whatever pedestal is present, per
+   band, from the darkest water in the scene, so :func:`to_rrs` removes a *spectrum*
+   rather than the single number a near-infrared dark-pixel correction assumes.
+3. **A pedestal biases a coefficient of variation downwards**, since it inflates the mean
+   and leaves the standard deviation alone. Any variability statistic from a hazy scene
+   is a conservative lower bound — the useful direction to be wrong in, but worth saying
+   out loud, and a reason to prefer clear scenes for variability work.
 """
 from __future__ import annotations
 

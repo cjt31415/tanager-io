@@ -73,40 +73,43 @@ turns your flags into float NaN.
 
 ## Working over water
 
-Tanager's surface reflectance is atmospherically corrected for **land**, and over water
-it shows. A 16×16-pixel box of deep open water in central San Francisco Bay
-(`20250514_193937_64_4001`) returns:
+Tanager's surface reflectance is atmospherically corrected for **land**. Over clear water
+it holds up; over a hazy scene it does not. Median surface reflectance over water,
+measured on three open scenes:
 
-| nm | SR | | nm | SR |
-|---|---|---|---|---|
-| 441 | 0.1370 | | 756 | 0.1156 |
-| 491 | 0.1492 | | 866 | 0.1067 |
-| 561 | 0.1628 | | 1242 | 0.1001 |
-| 621 | 0.1427 | | 1598 | 0.0933 |
-| 666 | 0.1240 | | 2201 | 0.0799 |
+| scene | Planet `light_haze_percent` | 443 nm | 560 nm | 865 nm | 1600 nm |
+|---|---|---|---|---|---|
+| Lake Ontario, 2025-09-19 | 0 | 0.0276 | 0.0235 | 0.0026 | **0.0025** |
+| Loreto, Gulf of California, 2025-08-31 | – | 0.0612 | 0.0274 | 0.0113 | **0.0090** |
+| San Francisco Bay, 2025-05-14 | 29 | 0.1220 | 0.1458 | 0.1122 | **0.0971** |
 
-Liquid water is effectively black beyond ~1000 nm — a true surface reflectance at 1598 nm
-is under 0.01, not 0.093. What this is: real water-leaving signal (note the green peak at
-561 nm above the blue) sitting on a **large additive pedestal of ~0.08–0.10 that rises
-towards the blue** — uncorrected Rayleigh and aerosol path reflectance that a land-tuned
-correction leaves behind over a dark target.
+Liquid water is effectively black beyond ~1000 nm, so a true surface reflectance at
+1600 nm is under 0.01. Lake Ontario's 0.0025 is physical, and its visible spectrum is a
+credible water spectrum. San Francisco Bay's 0.0971 is not — that scene sits on a **large
+additive pedestal of ~0.09 rising towards the blue**: uncorrected Rayleigh and aerosol
+path reflectance a land-tuned correction leaves over a dark target when the atmosphere is
+loaded.
+
+**So the pedestal is a property of the scene, not of the product — and the diagnostic is
+free. Look at 1600 nm over water.** Under ~0.01, the correction has worked. Well above
+it, you are looking at atmosphere, and absolute reflectance in that scene is not usable.
 
 Three consequences, and what this library does about each:
 
-- **A shortwave-infrared threshold cannot find water here.** The pedestal lifts water at
-  1598 nm (0.093) to just under vegetation (0.110); Otsu on that histogram splits bright
-  land from dark land and calls the result water. `water_mask` uses **NDWI** (green vs
-  near-infrared) instead, where water sits at +0.21 and land at −0.18 (urban) to −0.72
-  (vegetation), because the pedestal is common to both terms and cancels in the difference.
-- **Absolute reflectance is not usable; shape and spatial variance are.**
-  `dark_spectrum_offset` estimates the pedestal per band from the darkest water in the
-  scene, so `to_rrs` removes a *spectrum* rather than the single number a near-infrared
-  dark-pixel correction assumes. The result is still a proxy, not a retrieval: no
-  bidirectional correction, no Raman term.
-- **An additive pedestal biases a coefficient of variation downwards** — it inflates the
-  mean and leaves the standard deviation alone. Sub-pixel heterogeneity measured from
-  uncorrected Tanager surface reflectance is a conservative lower bound, which is the
-  useful direction to be wrong in.
+- **Don't threshold the shortwave infrared to find water.** It works in a clear scene and
+  fails in a hazy one, where the pedestal lifts water at 1600 nm (0.097) to just under
+  vegetation (0.110); Otsu on that histogram splits bright land from dark land and calls
+  the result water. `water_mask` uses **NDWI** (green vs near-infrared), which survives
+  both cases — the pedestal is common to both terms and cancels in the difference, so
+  water stays at +0.21 and land at −0.18 (urban) to −0.72 (vegetation).
+- **Absolute reflectance is scene-dependent; shape and spatial variance are robust.**
+  `dark_spectrum_offset` estimates whatever pedestal is present per band from the darkest
+  water in the scene, so `to_rrs` removes a *spectrum* rather than the single number a
+  near-infrared dark-pixel correction assumes. The result is still a proxy, not a
+  retrieval: no bidirectional correction, no Raman term.
+- **A pedestal biases a coefficient of variation downwards** — it inflates the mean and
+  leaves the standard deviation alone. Variability statistics from a hazy scene are
+  conservative lower bounds, which is a reason to prefer clear scenes for that work.
 
 ## API
 
