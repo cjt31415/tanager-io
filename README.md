@@ -1,13 +1,13 @@
 # tanager-io
 
 Read [Planet Tanager](https://www.planet.com/constellations/tanager/) hyperspectral
-imagery without fighting HDF-EOS5.
+imagery as a labeled, georeferenced `xarray.Dataset`.
 
 Tanager-1 carries a Dyson imaging spectrometer: **426 bands, 376–2499 nm at ~5 nm, on a
 30 m grid**. Planet publishes a growing set of scenes openly under CC-BY-4.0 in a
 [static STAC catalog](https://www.planet.com/data/stac/tanager-core-imagery/catalog.json).
-The data are correct and complete — they are just packaged in a way that gives you
-nothing useful on a naive open.
+The data are correct and complete, but HDF-EOS5 carries its structure in places xarray
+does not look, so a plain open returns an empty `Dataset`.
 
 ```python
 import xarray as xr
@@ -46,9 +46,9 @@ The extras are genuinely optional: `water` adds scikit-image for Otsu thresholdi
 morphological opening, `stac` adds pystac for the catalog walk, `remote` adds fsspec for
 reading straight from `https://` or `s3://`. The core reader needs none of them.
 
-## What it actually does for you
+## What it does
 
-Four things, in the order you would otherwise discover them the hard way.
+Four HDF-EOS5 conventions, handled in one place.
 
 **1. The data are in a group whose name contains a space.**
 `HDFEOS/GRIDS/HYP/Data Fields`. The file carries no dimension scales, so even once you
@@ -56,7 +56,7 @@ find the group you get `phony_dim_0/1/2` and no coordinates.
 
 **2. The wavelengths are an attribute, not a coordinate.**
 `wavelengths`, `fwhm` and `good_wavelengths` hang off the `surface_reflectance` variable.
-Nothing links band index to nanometres until you attach them. `open_sr` makes
+Nothing links band index to nanometers until you attach them. `open_sr` makes
 `wavelength` a real coordinate, with `fwhm` and `good_wavelength` alongside — so
 `ds.sel(wavelength=665, method="nearest")` just works.
 
@@ -64,7 +64,7 @@ Nothing links band index to nanometres until you attach them. `open_sr` makes
 `HDFEOS INFORMATION/StructMetadata.0` holds `UpperLeftPointMtrs`, `LowerRightMtrs`,
 `ZoneCode` and the pixel registration — not a CF attribute or a GeoTIFF header in sight,
 so neither xarray nor rasterio will find it. `tanager_io.grid` parses it. The grid is
-**corner-registered**, so pixel *centres* sit half a pixel inside the stated origin;
+**corner-registered**, so pixel *centers* sit half a pixel inside the stated origin;
 getting that wrong misregisters everything by 15 m, silently.
 
 **4. Fill values differ by field.**
@@ -115,8 +115,8 @@ Three consequences, and what this library does about each:
 
 | | |
 |---|---|
-| `open_sr(source)` | labelled, georeferenced, lazy `xarray.Dataset` |
-| `read_grid` / `parse_struct_metadata` | the `GridSpec`: pixel centres, transform, EPSG |
+| `open_sr(source)` | labeled, georeferenced, lazy `xarray.Dataset` |
+| `read_grid` / `parse_struct_metadata` | the `GridSpec`: pixel centers, transform, EPSG |
 | `band(ds, nm)` / `band_index` | nearest band to a wavelength |
 | `to_lonlat(ds, x, y)` | project the UTM grid to WGS84 |
 | `ndwi` / `water_mask` / `valid_mask` | water and validity masks |
@@ -130,7 +130,7 @@ the bands you touch.
 
 ## A note on the STAC catalog
 
-Two things will bite you if you walk it yourself:
+Two things to know if you walk it yourself:
 
 - A collection's `extent.spatial.bbox` is a **list**: element 0 is the union over the
   whole collection, elements 1..n are the individual scene footprints. Reading element 0

@@ -20,8 +20,8 @@ The blob looks like this (a real one, trimmed)::
             GridOrigin=HE5_HDFE_GD_UL
 
 ``PixelRegistration=HE5_HDFE_CORNER`` with ``GridOrigin=HE5_HDFE_GD_UL`` means the
-``UpperLeftPointMtrs`` pair is the *outer corner* of the first pixel, not its centre —
-so pixel centres are offset by half a pixel, which is the one detail that silently
+``UpperLeftPointMtrs`` pair is the *outer corner* of the first pixel, not its center —
+so pixel centers are offset by half a pixel, which is the one detail that silently
 misregisters a comparison by 15 m if you skip it.
 """
 from __future__ import annotations
@@ -65,23 +65,23 @@ class GridSpec:
 
     @property
     def dx(self) -> float:
-        """Pixel width in projection units (metres). Positive."""
+        """Pixel width in projection units (meters). Positive."""
         return (self.lr_x - self.ul_x) / self.n_x
 
     @property
     def dy(self) -> float:
-        """Pixel height in projection units (metres). Positive; y decreases with row."""
+        """Pixel height in projection units (meters). Positive; y decreases with row."""
         return (self.ul_y - self.lr_y) / self.n_y
 
     @property
     def x(self) -> np.ndarray:
-        """Easting of each pixel *centre*, west to east."""
+        """Easting of each pixel *center*, west to east."""
         offset = 0.5 if self.corner_registered else 0.0
         return self.ul_x + (np.arange(self.n_x) + offset) * self.dx
 
     @property
     def y(self) -> np.ndarray:
-        """Northing of each pixel *centre*, north to south (descending, as stored)."""
+        """Northing of each pixel *center*, north to south (descending, as stored)."""
         offset = 0.5 if self.corner_registered else 0.0
         return self.ul_y - (np.arange(self.n_y) + offset) * self.dy
 

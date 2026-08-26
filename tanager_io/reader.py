@@ -1,15 +1,15 @@
-"""Open a Tanager ortho product as a georeferenced, labelled :class:`xarray.Dataset`.
+"""Open a Tanager ortho product as a georeferenced, labeled :class:`xarray.Dataset`.
 
-What this saves you, in order of how long each one takes to discover the hard way:
+The HDF-EOS5 conventions this handles:
 
 1. The data live in an HDF-EOS5 group whose name contains a space
    (``HDFEOS/GRIDS/HYP/Data Fields``), and the file carries no dimension scales, so a
    plain ``xr.open_dataset`` yields ``phony_dim_0/1/2`` and no coordinates at all.
 2. The wavelengths are an *attribute* of the ``surface_reflectance`` variable
    (``wavelengths``, with ``fwhm`` and ``good_wavelengths`` beside it), not a coordinate
-   variable, so nothing links band index to nanometres until you attach it.
+   variable, so nothing links band index to nanometers until you attach it.
 3. The georeferencing is in ``StructMetadata.0`` (see :mod:`tanager_io.grid`), and the
-   grid is corner-registered — pixel *centres* sit half a pixel inside the stated origin.
+   grid is corner-registered — pixel *centers* sit half a pixel inside the stated origin.
 4. Fill is ``-9999`` on the float fields and ``255`` on the ``uint8`` masks; letting
    xarray mask the masks turns them into float NaN, which is not what you want.
 
@@ -67,10 +67,10 @@ def read_band_metadata(source: str | Path) -> dict[str, np.ndarray]:
 
 
 def open_sr(source: str | Path, *, chunks: str | dict | None = "auto") -> xr.Dataset:
-    """Open a Tanager ``ortho_sr_hdf5`` product, labelled and georeferenced.
+    """Open a Tanager ``ortho_sr_hdf5`` product, labeled and georeferenced.
 
     Returns a lazy dataset with dimensions ``(wavelength, y, x)``; ``wavelength`` in
-    nanometres, ``x``/``y`` as UTM easting/northing of pixel centres in metres. The
+    nanometers, ``x``/``y`` as UTM easting/northing of pixel centers in meters. The
     coordinate reference system is on ``ds.attrs["crs"]`` as an ``EPSG:xxxxx`` string
     and the GDAL-ordered affine on ``ds.attrs["transform"]``.
 
@@ -123,8 +123,8 @@ def open_sr(source: str | Path, *, chunks: str | dict | None = "auto") -> xr.Dat
         dataset[name] = variable.where(variable != fill)
 
     dataset = dataset.assign_coords(
-        x=("x", grid.x, {"units": "m", "long_name": "UTM easting of pixel centre"}),
-        y=("y", grid.y, {"units": "m", "long_name": "UTM northing of pixel centre"}),
+        x=("x", grid.x, {"units": "m", "long_name": "UTM easting of pixel center"}),
+        y=("y", grid.y, {"units": "m", "long_name": "UTM northing of pixel center"}),
         wavelength=("wavelength", bands["wavelength"], {"units": "nm"}),
         fwhm=("wavelength", bands["fwhm"], {"units": "nm"}),
         good_wavelength=("wavelength", bands["good_wavelength"]),
@@ -153,7 +153,7 @@ def band(dataset: xr.Dataset, target_nm: float,
 
 
 def to_lonlat(dataset: xr.Dataset, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Project UTM ``x``/``y`` (metres) from this dataset's grid to WGS84 lon/lat."""
+    """Project UTM ``x``/``y`` (meters) from this dataset's grid to WGS84 lon/lat."""
     from pyproj import Transformer
     transformer = Transformer.from_crs(dataset.attrs["crs"], "EPSG:4326", always_xy=True)
     return transformer.transform(np.asarray(x), np.asarray(y))

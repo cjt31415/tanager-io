@@ -139,7 +139,7 @@ def water_mask(dataset: xr.Dataset, *, threshold: float | None = None,
     wakes and single-pixel shoreline speckle. Set 0 to skip.
 
     Note what this mask does *not* know: it marks any water, including inland lakes and
-    reservoirs, which are water but are not what a 300 m or 1 km ocean-colour pixel is
+    reservoirs, which are water but are not what a 300 m or 1 km ocean-color pixel is
     measuring. Exclude those by requiring a valid retrieval from the coarse sensor you
     are comparing against — not by trusting this mask alone.
     """
